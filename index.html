@@ -340,7 +340,7 @@ const newSession = (role, code, name) => ({ role, code, name, id: randCode(12), 
 class Net {
   constructor(sess, onChange) {
     this.s = sess; this.onChange = onChange; this.oi = 0; this.ii = 0; this.ro = sess.out.length; this.ri = sess.inn.length;
-    this.acked = 0; this.heard = Date.now() - 6000; this.waiters = []; this.full = false; this.gone = sess.inn.some(m => m.t === 'bye'); this.closed = false; this.relays = []; this.q = Promise.resolve(); this.start();
+    this.acked = 0; this.heard = Date.now() - 6000; this.waiters = []; this.full = false; this.gone = sess.inn.some(m => m.t === 'bye'); this.closed = false; this.t0 = Date.now(); this.relays = []; this.q = Promise.resolve(); this.start();
   }
   async start() {
     const h = async x => new Uint8Array(await crypto.subtle.digest('SHA-256', TE.encode(x + this.s.code)));
@@ -353,6 +353,7 @@ class Net {
     document.addEventListener('visibilitychange', this.vis); addEventListener('online', this.vis); addEventListener('pageshow', this.vis);
   }
   get linked() { return this.relays.some(r => r.up); }
+  get blocked() { return !this.linked && Date.now() - this.t0 > 10000; }
   get present() { return Date.now() - this.heard < 10500; }
   save() { this.s.at = Date.now(); try { localStorage.setItem(sessKey(this.s.role, this.s.code), JSON.stringify(this.s)); } catch { } }
   async push(extra) {
@@ -977,7 +978,7 @@ function netStatus(t) {
 }
 function lobbyState() {
   if (!net) return; const h = net.s.role === 'h';
-  $('lState').textContent = net.full ? '' : !net.linked ? 'Connexion au serveur de jeu…' : h ? 'En attente de ton adversaire…' : 'Connecté. On attend que l’autre joueur ouvre la partie…';
+  $('lState').textContent = net.full ? '' : net.blocked ? 'Serveur de jeu injoignable. Vérifie ta connexion internet, on réessaie…' : !net.linked ? 'Connexion au serveur de jeu…' : h ? 'En attente de ton adversaire…' : 'Connecté. On attend que l’autre joueur ouvre la partie…';
 }
 function notice(title, text) { $('mTitle').textContent = title; $('mText').textContent = text; if (!$('msg').open) $('msg').showModal(); $('mOk').onclick = () => { $('msg').close(); home(); }; }
 async function online(sess) {
